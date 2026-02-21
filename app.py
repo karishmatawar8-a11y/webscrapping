@@ -25,6 +25,41 @@ def product_quality_from_rating(rating):
 
 
 # ===============================
+# REVIEW EXTRACTION FUNCTION
+# ===============================
+def get_product_reviews(driver, product_url):
+    reviews_text = []
+
+    try:
+        # Open product page in new tab (professional method)
+        driver.execute_script("window.open('');")
+        driver.switch_to.window(driver.window_handles[1])
+        driver.get(product_url)
+        time.sleep(5)
+
+        # Scroll down to load reviews
+        driver.execute_script("window.scrollBy(0, 2500);")
+        time.sleep(3)
+
+        reviews = driver.find_elements(
+            By.XPATH,
+            "//div[contains(@class,'user-review-reviewTextWrapper')]"
+        )
+
+        for r in reviews[:3]:  # Take first 3 reviews
+            reviews_text.append(r.text)
+
+        driver.close()
+        driver.switch_to.window(driver.window_handles[0])
+
+    except Exception as e:
+        print("Review error:", e)
+        driver.switch_to.window(driver.window_handles[0])
+
+    return " || ".join(reviews_text) if reviews_text else "No Reviews"
+
+
+# ===============================
 # SELENIUM SETUP
 # ===============================
 options = webdriver.ChromeOptions()
@@ -93,7 +128,6 @@ while saved_count < TARGET_COUNT:
         except:
             price = None
 
-        # ✅ Extract ONLY rating number
         try:
             rating = p.find_element(
                 By.XPATH,
@@ -107,7 +141,12 @@ while saved_count < TARGET_COUNT:
         except:
             link = None
 
-        # ✅ Determine product quality
+        # ===============================
+        # GET REVIEWS
+        # ===============================
+        review_text = get_product_reviews(driver, link) if link else "No Reviews"
+
+        # Determine quality
         quality = product_quality_from_rating(rating)
 
         # ===============================
@@ -118,6 +157,7 @@ while saved_count < TARGET_COUNT:
             "product_price": price,
             "overall_rating": rating,
             "quality_status": quality,
+            "review_text": review_text,
             "product_url": link,
             "category": CATEGORY
         }
